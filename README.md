@@ -15,7 +15,6 @@ A full-stack expense tracker application with a React + Vite frontend and an Exp
 
 - `backend/` - Express API server
 - `frontend/` - React + Vite web application
-- `Track-Expense/` - alternate or production-ready copy of the same app
 
 ## Prerequisites
 

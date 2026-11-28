@@ -31,8 +31,7 @@ jobs:
           cd frontend
           npm install
 
-      - name: Build Backend Image
-        run: docker build -t backend ./backend
-
-      - name: Build Frontend Image
-        run: docker build -t frontend ./frontend
+      - name: Build Frontend
+        run: |
+          cd frontend
+          npm run build
