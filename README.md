@@ -78,6 +78,39 @@ Example `.env` in `frontend/` if you want to override the API URL:
 VITE_API_URL=http://localhost:4000/api
 ```
 
+## Running with Docker (Recommended)
+
+You can run the entire full-stack application (Frontend, Backend, and MongoDB) with a single command using Docker Compose:
+
+1. (Optional) Copy `.env.example` to `.env` in the root folder and configure your secrets:
+   ```bash
+   cp .env.example .env
+   ```
+   *(If not set, default development values and the containerized MongoDB service will be used automatically).*
+
+2. Build and start all containers:
+   ```bash
+   docker-compose up --build
+   ```
+   Or in detached background mode:
+   ```bash
+   docker-compose up -d --build
+   ```
+
+3. Access the application:
+   - **Frontend**: [http://localhost:5173](http://localhost:5173)
+   - **Backend API**: [http://localhost:4000/api](http://localhost:4000/api)
+   - **MongoDB**: `localhost:27017`
+
+4. Stop the containers:
+   ```bash
+   docker-compose down
+   ```
+   To also remove the database volume:
+   ```bash
+   docker-compose down -v
+   ```
+
 ## Available Scripts
 
 ### Backend
