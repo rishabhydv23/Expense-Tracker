@@ -13,7 +13,8 @@ import dashboardRouter from './routes/dashboardRoute.js';
 
 const app = express();
 const port = process.env.PORT || 4000;
-const corsOrigin = process.env.CORS_ORIGIN || 'http://localhost:5173';
+const rawOrigins = process.env.CORS_ORIGIN || 'http://localhost:5173';
+const allowedOrigins = rawOrigins.split(',').map(o => o.trim().replace(/\/$/, ''));
 const nodeEnv = process.env.NODE_ENV || 'development';
 
 if (!process.env.MONGO_URI) {
@@ -31,7 +32,15 @@ if (process.env.TRUST_PROXY === '1') {
 
 app.use(helmet());
 app.use(cors({
-    origin: corsOrigin,
+    origin: (origin, callback) => {
+        // allow server-to-server or tools with no origin
+        if (!origin) return callback(null, true);
+        const normalized = origin.replace(/\/$/, '');
+        if (allowedOrigins.includes(normalized) || allowedOrigins.includes('*') || normalized.endsWith('.vercel.app')) {
+            return callback(null, true);
+        }
+        callback(new Error(`CORS blocked for origin: ${origin}`));
+    },
     credentials: true
 }));
 app.use(express.json({ limit: '1mb' }));
