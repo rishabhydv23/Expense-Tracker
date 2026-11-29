@@ -59,8 +59,12 @@ app.use((req, res) => {
 
 app.use(errorHandler);
 
-app.listen(port, () => {
-    if (nodeEnv === 'development') {
-        console.log(`Server running on port ${port}`);
-    }
-});
+if (!process.env.VERCEL) {
+    app.listen(port, () => {
+        if (nodeEnv === 'development') {
+            console.log(`Server running on port ${port}`);
+        }
+    });
+}
+
+export default app;
