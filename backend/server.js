@@ -3,6 +3,7 @@ import cors from 'cors'
 import helmet from 'helmet'
 import 'dotenv/config';
 import { connectDB } from './config/db.js';
+import { connectRedis } from './config/redis.js';
 import { errorHandler } from './utils/errorHandler.js';
 
 import userRouter from './routes/userRoute.js';
@@ -41,6 +42,7 @@ app.get('/', (req, res) => {
 });
 
 connectDB();
+connectRedis();
 
 
 app.use("/api/user", userRouter);

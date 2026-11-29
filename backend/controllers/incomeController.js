@@ -2,10 +2,10 @@ import incomeModel from "../models/incomeModel.js";
 import XLSX from "xlsx";
 import getDateRange from "../utils/dataFilter.js";
 import { isValidObjectId } from "../utils/validation.js";
-
+import { getCache, setCache, invalidateUserIncomeCache } from "../utils/cache.js";
 
 export async function addIncome(req, res) {
-    const userId = req.user.id;
+    const userId = (req.user._id || req.user.id).toString();
     const { description, amount, date, category } = req.body;
 
     try {
@@ -25,11 +25,13 @@ export async function addIncome(req, res) {
         });
         await newIncome.save();
 
+        // Invalidate income and dashboard cache for this user
+        await invalidateUserIncomeCache(userId);
+
         res.json({
             success: true,
             message: "Income added successfully"
         });
-
 
     }
     catch (error) {
@@ -46,10 +48,20 @@ export async function addIncome(req, res) {
 
 //to get income all
 export async function getAllIncomes(req, res) {
-    const userId = req.user.id;
+    const userId = (req.user._id || req.user.id).toString();
+    const cacheKey = `cache:user:${userId}:incomes`;
 
     try {
+        const cachedIncomes = await getCache(cacheKey);
+        if (cachedIncomes) {
+            return res.json(cachedIncomes);
+        }
+
         const income = await incomeModel.find({ userId }).sort({ date: -1 });
+
+        // Cache for 5 minutes (300 seconds)
+        await setCache(cacheKey, income, 300);
+
         res.json(income);
     } catch (error) {
         console.log(error);
@@ -64,8 +76,8 @@ export async function getAllIncomes(req, res) {
 // update an income
 export async function updateIncome(req, res) {
     const { id } = req.params;
-    const userId = req.user.id;
-    const { description, amount } = req.body;
+    const userId = (req.user._id || req.user.id).toString();
+    const { description, amount, category, date } = req.body;
 
     if (!isValidObjectId(id)) {
         return res.status(400).json({
@@ -75,9 +87,15 @@ export async function updateIncome(req, res) {
     }
 
     try {
+        const updateData = {};
+        if (description !== undefined) updateData.description = description;
+        if (amount !== undefined) updateData.amount = Number(amount);
+        if (category !== undefined) updateData.category = category;
+        if (date !== undefined) updateData.date = new Date(date);
+
         const updatedIncome = await incomeModel.findOneAndUpdate(
             { _id: id, userId },
-            { description, amount },
+            updateData,
             { new: true }
         );
         if (!updatedIncome) {
@@ -86,9 +104,14 @@ export async function updateIncome(req, res) {
                 message: "Income not found"
             });
         }
+
+        // Invalidate income and dashboard cache for this user
+        await invalidateUserIncomeCache(userId);
+
         res.json({
             success: true,
-            message: "Income updated successfully.", data: updatedIncome
+            message: "Income updated successfully.",
+            data: updatedIncome
         });
     } catch (error) {
         console.log(error);
@@ -103,19 +126,24 @@ export async function updateIncome(req, res) {
 export async function deleteIncome(req, res) {
     try {
         const { id } = req.params;
+        const userId = (req.user._id || req.user.id).toString();
         if (!isValidObjectId(id)) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid income id"
             });
         }
-        const income = await incomeModel.findOneAndDelete({ _id: id, userId: req.user.id });
+        const income = await incomeModel.findOneAndDelete({ _id: id, userId });
         if (!income) {
             return res.status(404).json({
                 success: false,
                 message: "Income not found"
             });
         }
+
+        // Invalidate income and dashboard cache for this user
+        await invalidateUserIncomeCache(userId);
+
         return res.json({
             success: true,
             message: "Income deleted successfully"
@@ -132,7 +160,7 @@ export async function deleteIncome(req, res) {
 
 //to download the data in an excel file 
 export async function downloadIncomeExcel(req, res) {
-    const userId = req.user.id;
+    const userId = (req.user._id || req.user.id).toString();
     try {
         const income = await incomeModel.find({ userId }).sort({ date: -1 }).lean();
         const plainData = income.map((inc) => ({
@@ -165,20 +193,27 @@ export async function downloadIncomeExcel(req, res) {
 //to get income overview
 export async function getIncomeOverview(req, res) {
     try {
-        const userId = req.user._id;
+        const userId = (req.user._id || req.user.id).toString();
         const { range = "monthly" } = req.query;
+        const cacheKey = `cache:user:${userId}:income_overview:${range}`;
+
+        const cachedOverview = await getCache(cacheKey);
+        if (cachedOverview) {
+            return res.json(cachedOverview);
+        }
+
         const { start, end } = getDateRange(range);
         const incomes = await incomeModel.find({
             userId,
             date: { $gte: start, $lte: end },
         }).sort({ date: -1 });
 
-        const totalIncome = incomes.reduce((acc, cur) => acc + cur.amount, 0);
+        const totalIncome = incomes.reduce((acc, cur) => acc + Number(cur.amount || 0), 0);
         const averageIncome = incomes.length > 0 ? totalIncome / incomes.length : 0;
         const numberOfTransactions = incomes.length;
         const recentTransactions = incomes.slice(0, 9);
 
-        res.json({
+        const responsePayload = {
             success: true,
             message: "Income overview fetched successfully",
             data: {
@@ -188,7 +223,12 @@ export async function getIncomeOverview(req, res) {
                 recentTransactions,
                 range
             }
-        });
+        };
+
+        // Cache overview for 5 minutes
+        await setCache(cacheKey, responsePayload, 300);
+
+        res.json(responsePayload);
     }
     catch (error) {
         console.log(error);

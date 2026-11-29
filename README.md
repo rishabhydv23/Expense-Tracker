@@ -6,6 +6,7 @@ A full-stack expense tracker application with a React + Vite frontend and an Exp
 
 - User authentication and registration
 - Income and expense tracking
+- High-performance Redis caching for dashboard aggregations and transactions
 - Dashboard analytics and charts
 - Export support via Excel/XLSX libraries
 - Responsive React UI with Tailwind CSS and Recharts
@@ -21,6 +22,7 @@ A full-stack expense tracker application with a React + Vite frontend and an Exp
 - Node.js 18+ or later
 - npm
 - MongoDB connection URI
+- Redis (optional for local dev: if unavailable, app gracefully falls back to querying MongoDB directly)
 
 ## Backend Setup
 
@@ -39,6 +41,7 @@ A full-stack expense tracker application with a React + Vite frontend and an Exp
    PORT=4000
    CORS_ORIGIN=http://localhost:5173
    TRUST_PROXY=0
+   REDIS_URL=redis://127.0.0.1:6379
    ```
 4. Start the backend server:
    ```bash
@@ -80,13 +83,13 @@ VITE_API_URL=http://localhost:4000/api
 
 ## Running with Docker (Recommended)
 
-You can run the entire full-stack application (Frontend, Backend, and MongoDB) with a single command using Docker Compose:
+You can run the entire full-stack application (Frontend, Backend, MongoDB, and Redis) with a single command using Docker Compose:
 
 1. (Optional) Copy `.env.example` to `.env` in the root folder and configure your secrets:
    ```bash
    cp .env.example .env
    ```
-   *(If not set, default development values and the containerized MongoDB service will be used automatically).*
+   *(If not set, default development values and the containerized MongoDB and Redis services will be used automatically).*
 
 2. Build and start all containers:
    ```bash
@@ -101,6 +104,7 @@ You can run the entire full-stack application (Frontend, Backend, and MongoDB) w
    - **Frontend**: [http://localhost:5173](http://localhost:5173)
    - **Backend API**: [http://localhost:4000/api](http://localhost:4000/api)
    - **MongoDB**: `localhost:27017`
+   - **Redis**: `localhost:6379`
 
 4. Stop the containers:
    ```bash

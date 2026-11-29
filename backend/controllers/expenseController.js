@@ -2,10 +2,11 @@ import expenseModel from "../models/expenseModel.js";
 import getDateRange from "../utils/dataFilter.js";
 import XLSX from "xlsx";
 import { isValidObjectId } from "../utils/validation.js";
+import { getCache, setCache, invalidateUserExpenseCache } from "../utils/cache.js";
 
 //add expense
 export async function addExpense(req, res) {
-    const userId = req.user.id;
+    const userId = (req.user._id || req.user.id).toString();
     const { description, amount, date, category } = req.body;
 
     try {
@@ -25,6 +26,9 @@ export async function addExpense(req, res) {
         });
         await newExpense.save();
 
+        // Invalidate expense and dashboard cache for this user
+        await invalidateUserExpenseCache(userId);
+
         res.json({
             success: true,
             message: "Expense added successfully"
@@ -43,10 +47,20 @@ export async function addExpense(req, res) {
 
 //to get expense all
 export async function getAllExpenses(req, res) {
-    const userId = req.user.id;
+    const userId = (req.user._id || req.user.id).toString();
+    const cacheKey = `cache:user:${userId}:expenses`;
 
     try {
+        const cachedExpenses = await getCache(cacheKey);
+        if (cachedExpenses) {
+            return res.json(cachedExpenses);
+        }
+
         const expenses = await expenseModel.find({ userId }).sort({ date: -1 });
+
+        // Cache for 5 minutes (300 seconds)
+        await setCache(cacheKey, expenses, 300);
+
         res.json(expenses);
     } catch (error) {
         console.log(error);
@@ -61,8 +75,8 @@ export async function getAllExpenses(req, res) {
 // update an expense
 export async function updateExpense(req, res) {
     const { id } = req.params;
-    const userId = req.user.id;
-    const { description, amount } = req.body;
+    const userId = (req.user._id || req.user.id).toString();
+    const { description, amount, category, date } = req.body;
 
     if (!isValidObjectId(id)) {
         return res.status(400).json({
@@ -72,9 +86,15 @@ export async function updateExpense(req, res) {
     }
 
     try {
+        const updateData = {};
+        if (description !== undefined) updateData.description = description;
+        if (amount !== undefined) updateData.amount = Number(amount);
+        if (category !== undefined) updateData.category = category;
+        if (date !== undefined) updateData.date = new Date(date);
+
         const updatedExpense = await expenseModel.findOneAndUpdate(
             { _id: id, userId },
-            { description, amount },
+            updateData,
             { new: true }
         );
         if (!updatedExpense) {
@@ -83,9 +103,14 @@ export async function updateExpense(req, res) {
                 message: "Expense not found"
             });
         }
+
+        // Invalidate expense and dashboard cache for this user
+        await invalidateUserExpenseCache(userId);
+
         res.json({
             success: true,
-            message: "Expense updated successfully.", data: updatedExpense
+            message: "Expense updated successfully.",
+            data: updatedExpense
         });
     } catch (error) {
         console.log(error);
@@ -99,7 +124,7 @@ export async function updateExpense(req, res) {
 //to delete an expense
 export async function deleteExpense(req, res) {
     const id = req.params.id;
-    const userId = req.user.id;
+    const userId = (req.user._id || req.user.id).toString();
     if (!isValidObjectId(id)) {
         return res.status(400).json({
             success: false,
@@ -114,6 +139,10 @@ export async function deleteExpense(req, res) {
                 message: "Expense not found"
             });
         }
+
+        // Invalidate expense and dashboard cache for this user
+        await invalidateUserExpenseCache(userId);
+
         return res.json({
             success: true,
             message: "Expense deleted successfully"
@@ -130,7 +159,7 @@ export async function deleteExpense(req, res) {
 
 //to download the data in an excel file 
 export async function downloadExpenseExcel(req, res) {
-    const userId = req.user.id;
+    const userId = (req.user._id || req.user.id).toString();
     try {
         const expenses = await expenseModel.find({ userId }).sort({ date: -1 }).lean();
         const plainData = expenses.map((exp) => ({
@@ -163,20 +192,27 @@ export async function downloadExpenseExcel(req, res) {
 //to get expense overview
 export async function getExpenseOverview(req, res) {
     try {
-        const userId = req.user._id;
+        const userId = (req.user._id || req.user.id).toString();
         const { range = "monthly" } = req.query;
+        const cacheKey = `cache:user:${userId}:expense_overview:${range}`;
+
+        const cachedOverview = await getCache(cacheKey);
+        if (cachedOverview) {
+            return res.json(cachedOverview);
+        }
+
         const { start, end } = getDateRange(range);
         const expense = await expenseModel.find({
             userId,
             date: { $gte: start, $lte: end },
         }).sort({ date: -1 });
 
-        const totalExpense = expense.reduce((acc, cur) => acc + cur.amount, 0);
+        const totalExpense = expense.reduce((acc, cur) => acc + Number(cur.amount || 0), 0);
         const averageExpense = expense.length > 0 ? totalExpense / expense.length : 0;
         const numberOfTransactions = expense.length;
         const recentTransactions = expense.slice(0, 5);
 
-        res.json({
+        const responsePayload = {
             success: true,
             message: "Expense overview fetched successfully",
             data: {
@@ -186,7 +222,12 @@ export async function getExpenseOverview(req, res) {
                 recentTransactions,
                 range
             }
-        });
+        };
+
+        // Cache overview for 5 minutes
+        await setCache(cacheKey, responsePayload, 300);
+
+        res.json(responsePayload);
     }
     catch (error) {
         console.log(error);

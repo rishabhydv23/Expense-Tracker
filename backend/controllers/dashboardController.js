@@ -1,12 +1,24 @@
 import incomeModel from "../models/incomeModel.js";
 import expenseModel from "../models/expenseModel.js";
+import { getCache, setCache } from "../utils/cache.js";
 
 export async function getDashboardOverview(req, res) {
-    const userId = req.user._id;
-    const now = new Date();
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const userId = req.user._id.toString();
+    const cacheKey = `cache:user:${userId}:dashboard`;
 
     try {
+        const cachedOverview = await getCache(cacheKey);
+        if (cachedOverview) {
+            return res.status(200).json({
+                success: true,
+                data: cachedOverview,
+                source: "cache"
+            });
+        }
+
+        const now = new Date();
+        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
         const incomes = await incomeModel.find({
             userId,
             date: { $gte: startOfMonth, $lte: now },
@@ -39,17 +51,22 @@ export async function getDashboardOverview(req, res) {
             percent: monthlyExpense === 0 ? 0 : Math.round((amount / monthlyExpense) * 100),
         }));
 
+        const responseData = {
+            monthlyIncome,
+            monthlyExpense,
+            savings,
+            savingsRate,
+            recentTransactions,
+            expenseDistribution,
+        };
+
+        // Cache dashboard for 5 minutes (300 seconds)
+        await setCache(cacheKey, responseData, 300);
+
         return res.status(200).json({
             success: true,
-            data: {
-                monthlyIncome,
-                monthlyExpense,
-                savings,
-                savingsRate,
-                recentTransactions,
-                expenseDistribution,
-            }
-        })
+            data: responseData
+        });
     }
     catch (err) {
         console.error("GetDashboardOverview failed: ", err);
