@@ -28,6 +28,9 @@ redisClient.on('reconnecting', () => {
 });
 
 export const connectRedis = async () => {
+    if (process.env.VERCEL && !process.env.REDIS_URL) {
+        return;
+    }
     try {
         if (!redisClient.isOpen) {
             await redisClient.connect();

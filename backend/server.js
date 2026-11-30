@@ -27,7 +27,7 @@ if (!process.env.JWT_SECRET) {
     process.exit(1);
 }
 
-if (process.env.TRUST_PROXY === '1') {
+if (process.env.TRUST_PROXY === '1' || process.env.VERCEL) {
     app.set('trust proxy', 1);
 }
 
@@ -61,9 +61,19 @@ app.get('/', (req, res) => {
     res.send('API Working!');
 });
 
-connectDB();
+if (!process.env.VERCEL) {
+    connectDB();
+}
 connectRedis();
 
+app.use('/api', async (req, res, next) => {
+    try {
+        await connectDB();
+        next();
+    } catch (err) {
+        next(err);
+    }
+});
 
 app.use("/api/user", userRouter);
 app.use("/api/income", incomeRouter);
