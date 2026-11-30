@@ -5,6 +5,7 @@ import 'dotenv/config';
 import { connectDB } from './config/db.js';
 import { connectRedis } from './config/redis.js';
 import { errorHandler } from './utils/errorHandler.js';
+import { metricsMiddleware, register } from './utils/metrics.js';
 
 import userRouter from './routes/userRoute.js';
 import incomeRouter from './routes/incomeRoute.js';
@@ -45,6 +46,16 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+app.use(metricsMiddleware);
+
+app.get('/metrics', async (req, res) => {
+    try {
+        res.set('Content-Type', register.contentType);
+        res.end(await register.metrics());
+    } catch (err) {
+        res.status(500).end(err.message || 'Metrics collection error');
+    }
+});
 
 app.get('/', (req, res) => {
     res.send('API Working!');

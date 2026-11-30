@@ -7,6 +7,7 @@ A full-stack expense tracker application with a React + Vite frontend and an Exp
 - User authentication and registration
 - Income and expense tracking
 - High-performance Redis caching for dashboard aggregations and transactions
+- Observability and monitoring with Prometheus and Grafana
 - Dashboard analytics and charts
 - Export support via Excel/XLSX libraries
 - Responsive React UI with Tailwind CSS and Recharts
@@ -103,6 +104,8 @@ You can run the entire full-stack application (Frontend, Backend, MongoDB, and R
 3. Access the application:
    - **Frontend**: [http://localhost:5173](http://localhost:5173)
    - **Backend API**: [http://localhost:4000/api](http://localhost:4000/api)
+   - **Prometheus**: [http://localhost:9090](http://localhost:9090)
+   - **Grafana**: [http://localhost:3000](http://localhost:3000) (Default login: `admin` / `admin`)
    - **MongoDB**: `localhost:27017`
    - **Redis**: `localhost:6379`
 
