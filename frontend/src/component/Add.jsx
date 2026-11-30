@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { modalStyles } from '../assets/dummyStyles';
 
@@ -16,6 +16,8 @@ const AddTransactionModal = ({
     categories = ["Food", "Housing", "Transport", "Shopping", "Entertainment", "Utilities", "Healthcare", "Salary", "Freelance", "Investments", "Bonus", "Other"],
     color = "teal"
 }) => {
+    const [isSubmitting, setIsSubmitting] = useState(false);
+
     if (!showModal) return null;
 
     // Get current date in YYYY-MM-DD format
@@ -42,9 +44,15 @@ const AddTransactionModal = ({
                     </button>
                 </div>
 
-                <form onSubmit={(e) => {
+                <form onSubmit={async (e) => {
                     e.preventDefault();
-                    handleAddTransaction(e);
+                    if (isSubmitting) return;
+                    setIsSubmitting(true);
+                    try {
+                        await handleAddTransaction(e);
+                    } finally {
+                        setIsSubmitting(false);
+                    }
                 }}>
                     <div className={modalStyles.form}>
                         <div>
@@ -152,8 +160,9 @@ const AddTransactionModal = ({
 
                         <button
                             type="submit"
-                            className={modalStyles.submitButton(submitBg)}>
-                            {buttonText}
+                            disabled={isSubmitting}
+                            className={`${modalStyles.submitButton(submitBg)} disabled:opacity-60 disabled:cursor-not-allowed`}>
+                            {isSubmitting ? "Adding..." : buttonText}
                         </button>
 
                     </div>
